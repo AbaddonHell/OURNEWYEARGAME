@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Year 2027 — Couple Game</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(circle at top,#34105d,#10051f 55%,#07030c);color:#fff;min-height:100vh;overflow-x:hidden} .wrap{max-width:760px;margin:auto;padding:28px 18px 60px}.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(14px);border-radius:24px;padding:28px;box-shadow:0 20px 70px rgba(0,0,0,.3)} h1{font-size:clamp(34px,8vw,62px);line-height:.95;margin:0 0 12px}.sub{color:#ddd;line-height:1.5}.badge{display:inline-block;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-size:13px;margin-bottom:18px}.count{font-size:14px;color:#cdb9dd;margin-bottom:12px}.question{font-size:28px;line-height:1.2;margin:8px 0 20px}.answers{display:grid;gap:12px}.answer{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;padding:16px 18px;border-radius:16px;text-align:left;font-size:16px;cursor:pointer;transition:.2s}.answer:hover{transform:translateY(-2px);background:rgba(255,255,255,.13)}.answer.selected{outline:2px solid #fff;background:rgba(255,255,255,.18)}button.primary{width:100%;border:0;border-radius:16px;padding:15px 18px;background:#fff;color:#16051f;font-weight:800;font-size:16px;cursor:pointer;margin-top:16px}button.primary:disabled{opacity:.4;cursor:not-allowed}.row{display:flex;gap:10px}.row>*{flex:1}input{width:100%;padding:15px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.2);color:#fff;font-size:16px;outline:none}.choice{padding:18px;border-radius:16px;background:rgba(255,255,255,.06);margin:10px 0}.match{font-size:48px;font-weight:900}.score{font-size:20px;color:#ddd}.code{font-size:42px;letter-spacing:8px;font-weight:900;text-align:center;margin:18px 0}.small{font-size:13px;color:#bbb}.hidden{display:none}.center{text-align:center}.error{background:rgba(255,60,100,.15);border:1px solid rgba(255,60,100,.3);padding:12px;border-radius:12px;margin-top:12px}.good{background:rgba(80,255,180,.12);border:1px solid rgba(80,255,180,.25);padding:14px;border-radius:14px;margin-top:14px}.heart{font-size:50px}.progress{height:8px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;margin:12px 0 24px}.progress>div{height:100%;background:#fff;transition:.3s}.footer{text-align:center;color:#8d7a98;font-size:12px;margin-top:18px}@media(max-width:560px){.card{padding:21px}.row{flex-direction:column}.question{font-size:24px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div id="app"></div>
+  <div class="footer">New Year Couple Game · 2027</div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, updateDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCQ2fSbQhJbjgWGg3D-uwPiI7f-pGWW",
+  authDomain: "ournewyeargame.firebaseapp.com",
+  projectId: "ournewyeargame",
+  storageBucket: "ournewyeargame.firebasestorage.app",
+  messagingSenderId: "655822258426",
+  appId: "1:655822258426:web:b11fc4e8f4bf75ee0b0943",
+  measurementId: "G-R4625MTZZ8"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const root = document.getElementById('app');
+let uid = null, role = null, roomId = null, roomUnsub = null, questionUnsubs = [];
+let state = {room:null, questions:{}};
+
+const questions = [
+ {q:"What is our most likely New Year's Eve vibe?", a:["Cozy at home","Going out","Gaming all night","Random chaos"]},
+ {q:"Who is more likely to fall asleep before midnight?", a:["Me","You","Both of us","Neither"]},
+ {q:"Where should we most want to travel together in 2027?", a:["A city break","Beach holiday","Road trip","Somewhere unexpected"]},
+ {q:"Who will be more dramatic over something tiny in 2027?", a:["Me","You","Both","Neither"]},
+ {q:"What should we do more of together this year?", a:["Calls","Games","Watch films","Go on dates"]},
+ {q:"Who knows the other person better right now?", a:["Me","You","It's equal","We need a rematch"]},
+ {q:"What is most likely to start our next silly argument?", a:["A game","A misunderstanding","Being tired","Something completely random"]},
+ {q:"If we could teleport anywhere for one night, where are we going?", a:["Paris","New York","Tokyo","Somewhere warm"]},
+ {q:"Who is more likely to spend money impulsively?", a:["Me","You","Both","Neither"]},
+ {q:"What should our 2027 couple goal be?", a:["More memories","More quality time","Travel","All of them"]},
+ {q:"Who is more likely to say 'I'm fine' when they're not?", a:["Me","You","Both","Neither"]},
+ {q:"What is one thing we should never stop doing?", a:["Talking","Laughing","Supporting each other","All of these"]},
+ {q:"Who is more likely to plan a surprise?", a:["Me","You","Both","Neither"]},
+ {q:"What would be our perfect lazy day?", a:["Sleeping + calls","Films + food","Gaming + snacks","A mix of everything"]},
+ {q:"Who gets jealous more easily?", a:["Me","You","About the same","Neither"]},
+ {q:"What would make 2027 feel like our year?", a:["Seeing each other","Big memories","Growing together","All of them"]},
+ {q:"Who is more likely to forget something important?", a:["Me","You","Both","Neither"]},
+ {q:"What should we try together for the first time?", a:["A new game","A new place","A new hobby","Something completely random"]},
+ {q:"Who would survive longer in a zombie apocalypse?", a:["Me","You","We'd both die","We'd somehow survive"]},
+ {q:"What describes us best?", a:["Sweet","Chaotic","Best friends","A weird mix"]},
+ {q:"Who is more likely to send the first message after an argument?", a:["Me","You","Depends","Neither"]},
+ {q:"What kind of memory do you want us to make in 2027?", a:["A trip","A celebration","A random unforgettable day","Something romantic"]},
+ {q:"If we had a couple mascot, what would it be?", a:["Cat","Husky","Bear","Something ridiculous"]},
+ {q:"Who is more likely to make the other laugh when they're upset?", a:["Me","You","Both","We'd just hug"]},
+ {q:"One year from now, what do you hope is different?", a:["We're closer","We've travelled","We've grown","Nothing — just happier"]},
+ {q:"What should we promise each other for 2027?", a:["More honesty","More effort","More memories","All three"]},
+ {q:"What is our biggest strength as a couple?", a:["Communication","Love","Understanding","Getting through things"]},
+ {q:"Who is more likely to suggest a random late-night call?", a:["Me","You","Both","Whoever is awake"]},
+ {q:"What would you choose for our final 2027 celebration?", a:["Dinner","A trip","A party","Just us together"]},
+ {q:"Final question: how confident are you that we'll still be laughing together next New Year?", a:["100%","Pretty confident","We'll see 😂","Absolutely"]}
+];
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
+function code(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function render(html){root.innerHTML=html;}
+function error(msg){const el=document.getElementById('error');if(el)el.innerHTML=esc(msg);}
+
+function home(){render(`<div class="card center"><div class="badge">🎆 NEW YEAR 2027</div><h1>Us vs. 2027</h1><p class="sub">A private couple game for the two of you. Answer separately, reveal together, and see how in-sync you really are.</p><button class="primary" id="create">Create a Game</button><button class="primary" id="join">Join a Game</button><p id="error" class="error hidden"></p></div>`);document.getElementById('create').onclick=createScreen;document.getElementById('join').onclick=joinScreen;}
+function createScreen(){render(`<div class="card"><div class="badge">CREATE GAME</div><h2>Your name</h2><input id="name" maxlength="20" placeholder="e.g. Olu"><button class="primary" id="go">Create room</button><p id="error" class="error hidden"></p></div>`);document.getElementById('go').onclick=createRoom;}
+function joinScreen(){render(`<div class="card"><div class="badge">JOIN GAME</div><h2>Your name</h2><input id="name" maxlength="20" placeholder="e.g. Her name"><h2>Room code</h2><input id="room" maxlength="6" placeholder="ABC123" style="text-transform:uppercase"><button class="primary" id="go">Join room</button><p id="error" class="error hidden"></p></div>`);document.getElementById('go').onclick=joinRoom;}
+
+async function createRoom(){const name=document.getElementById('name').value.trim();if(!name)return error('Enter your name.');roomId=code();role='host';const room={code:roomId,hostUid:uid,hostName:name,guestUid:null,guestName:null,phase:'waiting',currentQuestion:0,hostNext:false,guestNext:false,matches:0};try{await setDoc(doc(db,'rooms',roomId),room);for(let i=0;i<questions.length;i++)await setDoc(doc(db,'rooms',roomId,'questions',String(i)),{hostAnswer:null,guestAnswer:null,hostSubmitted:false,guestSubmitted:false,hostNext:false,guestNext:false});listenRoom();}catch(e){error(e.message||'Could not create the room.');}}
+async function joinRoom(){const name=document.getElementById('name').value.trim();const codeIn=document.getElementById('room').value.trim().toUpperCase();if(!name||codeIn.length<4)return error('Enter your name and room code.');roomId=codeIn;const ref=doc(db,'rooms',roomId);try{const snap=await getDoc(ref);if(!snap.exists())return error('Room not found. Check the code.');const r=snap.data();if(r.guestUid)return error('That room already has two players.');role='guest';await updateDoc(ref,{guestUid:uid,guestName:name});listenRoom();}catch(e){error(e.message||'Could not join the room.');}}
+
+function listenRoom(){if(roomUnsub)roomUnsub();roomUnsub=onSnapshot(doc(db,'rooms',roomId),snap=>{if(!snap.exists())return home();state.room=snap.data();waitingOrGame();});}
+function waitingOrGame(){const r=state.room;if(!r)return;if(r.phase==='waiting'){render(`<div class="card center"><div class="badge">ROOM READY</div><h1>🎆</h1><p class="sub">Send this code to your girlfriend:</p><div class="code">${esc(r.code)}</div><p class="small">Waiting for the second player to join…</p><p class="good">${esc(r.hostName)} is ready ❤️ ${r.guestName?`<br>${esc(r.guestName)} joined!`:''}</p>${r.guestUid&&role==='host'?'<button class="primary" id="start">Start game</button>':''}${r.guestUid&&role==='guest'?'<p class="sub">Waiting for the host to start…</p>':''}</div>`);if(document.getElementById('start'))document.getElementById('start').onclick=()=>updateDoc(doc(db,'rooms',roomId),{phase:'playing',currentQuestion:0});return;}listenQuestion(r.currentQuestion);}
+function listenQuestion(i){questionUnsubs.forEach(u=>u&&u());questionUnsubs=[];const unsub=onSnapshot(doc(db,'rooms',roomId,'questions',String(i)),snap=>{state.questions[i]=snap.data();drawQuestion(i);});questionUnsubs.push(unsub);}
+function drawQuestion(i){const r=state.room,q=questions[i],d=state.questions[i]||{};const mine=role==='host'?d.hostAnswer:d.guestAnswer;const other=role==='host'?d.guestAnswer:d.hostAnswer;const both=mine!==null&&other!==null;const submitted=mine!==null;const pct=i===0?0:Math.round((r.matches||0)/i*100);if(both){const match=mine===other;render(`<div class="card"><div class="count">Question ${i+1} of ${questions.length}</div><div class="progress"><div style="width:${Math.min(100,pct)}%"></div></div><div class="center"><div class="match">${match?'❤️ MATCH':'😅 NOPE'}</div><div class="choice"><b>You picked:</b><br>${esc(q.a[mine])}</div><div class="choice"><b>${esc(role==='host'?r.guestName:r.hostName)} picked:</b><br>${esc(q.a[other])}</div><p class="score">You're <b>${Math.round(((r.matches||0)+(match?1:0))/(i+1)*100)}%</b> in sync so far.</p><button class="primary" id="next">${i===questions.length-1?'See final score':'Next question'}</button></div></div>`);document.getElementById('next').onclick=()=>nextQuestion(i,match);return;}render(`<div class="card"><div class="count">Question ${i+1} of ${questions.length}</div><div class="progress"><div style="width:${Math.round(i/questions.length*100)}%"></div></div><div class="question">${esc(q.q)}</div><div class="answers">${q.a.map((x,n)=>`<button class="answer ${mine===n?'selected':''}" data-n="${n}">${esc(x)}</button>`).join('')}</div>${submitted?'<p class="good center">🔒 Your answer is locked. Waiting for the other answer…</p>':'<p class="small center">Your answer stays hidden until you both submit.</p>'}</div>`);document.querySelectorAll('.answer').forEach(b=>b.onclick=()=>submitAnswer(i,Number(b.dataset.n)));}
+async function submitAnswer(i,n){const field=role==='host'?'hostAnswer':'guestAnswer';const sub=role==='host'?'hostSubmitted':'guestSubmitted';try{await updateDoc(doc(db,'rooms',roomId,'questions',String(i)),{[field]:n,[sub]:true});}catch(e){alert(e.message);}}
+async function nextQuestion(i,match){if(i===questions.length-1){await updateDoc(doc(db,'rooms',roomId),{phase:'finished',matches:(state.room.matches||0)+(match?1:0)});return;}const next=role==='host'?'hostNext':'guestNext';await updateDoc(doc(db,'rooms',roomId,'questions',String(i)),{[next]:true});const snap=await getDoc(doc(db,'rooms',roomId,'questions',String(i)));const d=snap.data();if(d.hostNext&&d.guestNext){await updateDoc(doc(db,'rooms',roomId),{currentQuestion:i+1,matches:(state.room.matches||0)+(match?1:0)});}}
+
+function finished(){const r=state.room;const pct=Math.round((r.matches||0)/questions.length*100);let title=pct>=85?'You two are ridiculously in sync. ❤️':pct>=65?'You know each other pretty well. 🥂':pct>=45?'There is definitely room for a rematch. 😂':'2027 has some explaining to do. 😭';render(`<div class="card center"><div class="heart">🎆</div><div class="badge">FINAL RESULT</div><h1>${pct}%</h1><p class="sub">in sync across ${questions.length} New Year questions.</p><div class="good"><h2>${title}</h2><p>Whatever the score, here's to more laughs, calls, memories and moments together in 2027.</p></div><button class="primary" onclick="location.reload()">Play Again</button></div>`);}
+
+// Handle finished phase in room listener
+const originalWaitingOrGame=waitingOrGame; waitingOrGame=function(){if(state.room&&state.room.phase==='finished'){finished();return;}originalWaitingOrGame();};
+
+onAuthStateChanged(auth,user=>{if(user){uid=user.uid;home();}else{signInAnonymously(auth).catch(e=>render(`<div class="card"><h2>Firebase sign-in failed</h2><p>${esc(e.message)}</p></div>`));}});
+</script>
+</body>
+</html>
